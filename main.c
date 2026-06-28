@@ -39,12 +39,29 @@ void init_snake(Snake* snake) {
 void spawn_food(Snake* snake) {
     int cols = WINDOW_WIDTH / GRID_SIZE;
     int rows = WINDOW_HEIGHT / GRID_SIZE;
-    food.x = (rand() % cols) * GRID_SIZE;
-    food.y = (rand() % rows) * GRID_SIZE;
+    bool on_snake;
+    do {
+        on_snake = false;
+        food.x = (rand() % cols) * GRID_SIZE;
+        food.y = (rand() % rows) * GRID_SIZE;
+        for (int i = 0; i < snake->length; i++) {
+            if (snake->segments[i].x == food.x && snake->segments[i].y == food.y) {
+                on_snake = true;
+                break;
+            }
+        }
+    } while (on_snake);
 }
 
 bool check_collision(Position p1, Position p2) {
     return (p1.x == p2.x && p1.y == p2.y);
+}
+
+void reset_game(Snake* snake) {
+    score = 0;
+    init_snake(snake);
+    spawn_food(snake);
+    SDL_Log("Game Over! System Reset. Score: 0");
 }
 
 void update_snake(Snake* snake) {
@@ -70,8 +87,18 @@ int main(int argc, char* argv[]) {
 
     SDL_Window* window = NULL;
     SDL_Renderer* renderer = NULL;
-    if (SDL_CreateWindowAndRenderer("Snake Game", WINDOW_WIDTH, WINDOW_HEIGHT, 0, &window, &renderer) == false) {
-        SDL_Log("Window/Renderer creation failed: %s", SDL_GetError());
+    
+    window = SDL_CreateWindow("Snake Game", WINDOW_WIDTH, WINDOW_HEIGHT, 0);
+    if (!window) {
+        SDL_Log("Window creation failed: %s", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    renderer = SDL_CreateRenderer(window, NULL);
+    if (!renderer) {
+        SDL_Log("Renderer creation failed: %s", SDL_GetError());
+        SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
@@ -105,6 +132,18 @@ int main(int argc, char* argv[]) {
         if (current_time - last_move_time >= move_delay) {
             update_snake(&snake);
 
+            if (snake.segments[0].x < 0 || snake.segments[0].x >= WINDOW_WIDTH ||
+                snake.segments[0].y < 0 || snake.segments[0].y >= WINDOW_HEIGHT) {
+                reset_game(&snake);
+            }
+
+            for (int i = 1; i < snake.length; i++) {
+                if (check_collision(snake.segments[0], snake.segments[i])) {
+                    reset_game(&snake);
+                    break;
+                }
+            }
+
             if (check_collision(snake.segments[0], food)) {
                 if (snake.length < MAX_SNAKE_LENGTH) {
                     snake.length++;
@@ -117,14 +156,14 @@ int main(int argc, char* argv[]) {
             last_move_time = current_time;
         }
 
-        SDL_SetRenderDrawColor(renderer, 0.08f, 0.08f, 0.08f, 1.0f); 
+        SDL_SetRenderDrawColor(renderer, 20, 20, 20, 255); 
         SDL_RenderClear(renderer);
 
-        SDL_SetRenderDrawColor(renderer, 1.0f, 0.23f, 0.23f, 1.0f);
+        SDL_SetRenderDrawColor(renderer, 255, 60, 60, 255);
         SDL_FRect food_rect = { food.x, food.y, GRID_SIZE, GRID_SIZE };
         SDL_RenderFillRect(renderer, &food_rect);
 
-        SDL_SetRenderDrawColor(renderer, 0.0f, 1.0f, 0.0f, 1.0f);
+        SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
         for (int i = 0; i < snake.length; i++) {
             SDL_FRect segment_rect = { 
                 snake.segments[i].x + 1, 
