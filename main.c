@@ -1,5 +1,7 @@
 #include <SDL3/SDL.h>
 #include <stdbool.h>
+#include <stdlib.h>
+#include <time.h>
 
 #define WINDOW_WIDTH 800
 #define WINDOW_HEIGHT 600
@@ -23,12 +25,26 @@ typedef struct {
     Direction dir;
 } Snake;
 
+Position food;
+int score = 0;
+
 void init_snake(Snake* snake) {
     snake->length = 3; 
     snake->dir = DIR_RIGHT;
     snake->segments[0].x = 400; snake->segments[0].y = 300; 
     snake->segments[1].x = 380; snake->segments[1].y = 300; 
     snake->segments[2].x = 360; snake->segments[2].y = 300; 
+}
+
+void spawn_food(Snake* snake) {
+    int cols = WINDOW_WIDTH / GRID_SIZE;
+    int rows = WINDOW_HEIGHT / GRID_SIZE;
+    food.x = (rand() % cols) * GRID_SIZE;
+    food.y = (rand() % rows) * GRID_SIZE;
+}
+
+bool check_collision(Position p1, Position p2) {
+    return (p1.x == p2.x && p1.y == p2.y);
 }
 
 void update_snake(Snake* snake) {
@@ -45,6 +61,8 @@ void update_snake(Snake* snake) {
 }
 
 int main(int argc, char* argv[]) {
+    srand((unsigned int)time(NULL));
+
     if (SDL_Init(SDL_INIT_VIDEO) == false) {
         SDL_Log("SDL Initialization failed: %s", SDL_GetError());
         return 1;
@@ -63,6 +81,7 @@ int main(int argc, char* argv[]) {
     
     Snake snake;
     init_snake(&snake);
+    spawn_food(&snake);
     
     uint64_t last_move_time = SDL_GetTicks();
     uint64_t move_delay = 150;
@@ -85,11 +104,25 @@ int main(int argc, char* argv[]) {
         uint64_t current_time = SDL_GetTicks();
         if (current_time - last_move_time >= move_delay) {
             update_snake(&snake);
+
+            if (check_collision(snake.segments[0], food)) {
+                if (snake.length < MAX_SNAKE_LENGTH) {
+                    snake.length++;
+                }
+                score += 10;
+                SDL_Log("Score: %d", score);
+                spawn_food(&snake);
+            }
+
             last_move_time = current_time;
         }
 
         SDL_SetRenderDrawColor(renderer, 0.08f, 0.08f, 0.08f, 1.0f); 
         SDL_RenderClear(renderer);
+
+        SDL_SetRenderDrawColor(renderer, 1.0f, 0.23f, 0.23f, 1.0f);
+        SDL_FRect food_rect = { food.x, food.y, GRID_SIZE, GRID_SIZE };
+        SDL_RenderFillRect(renderer, &food_rect);
 
         SDL_SetRenderDrawColor(renderer, 0.0f, 1.0f, 0.0f, 1.0f);
         for (int i = 0; i < snake.length; i++) {
